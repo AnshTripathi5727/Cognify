@@ -47,7 +47,7 @@ st.markdown(
         display: flex;
         align-items: center;
         gap: 14px;
-        font-size: 4.4rem;
+        font-size: 4.2rem;
         color: #FFFFFF;
         font-weight: 800;
         letter-spacing: -0.03em;
@@ -1076,3 +1076,4 @@ LECTURE SUMMARIES:
                 except Exception:
                     merge_status.empty()
                     st.warning("Unable to merge the files right now.")
+                    
