@@ -44,7 +44,10 @@ st.markdown(
         display: none !important;
     }
     .main-header {
-        font-size: 8.4rem;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 4.4rem;
         color: #FFFFFF;
         font-weight: 800;
         letter-spacing: -0.03em;
@@ -52,10 +55,8 @@ st.markdown(
         margin-bottom: 10px;
     }
     .logo-brain {
-        font-size: 8.8rem;
+        font-size: 4.4rem;
         line-height: 1;
-        vertical-align: -0.12em;
-        margin-right: 14px;
     }
     .sub-text {
         font-size: 1.05rem;
@@ -707,7 +708,7 @@ def split_transcript_into_chunks(transcript: str, max_chars: int = 28000) -> lis
 
 
 # --- 6. MAIN INTERFACE ---
-st.markdown('<p class="main-header"><span class="logo-brain">🧠</span>Cognify</p>', unsafe_allow_html=True)
+st.markdown('<div class="main-header"><span class="logo-brain">🧠</span><span>Cognify</span></div>', unsafe_allow_html=True)
 st.markdown(
     '<p class="sub-text">Generate verified lecture note PDFs with symbolic circuit diagrams, clean formulas, aligned tables, solved problems, 20–50 questions, and a 5-minute cram sheet.</p>',
     unsafe_allow_html=True
