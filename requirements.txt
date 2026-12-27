@@ -1,0 +1,6 @@
+streamlit
+google-genai
+openai
+xhtml2pdf
+pypdf
+python-dotenv
