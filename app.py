@@ -18,7 +18,8 @@ load_dotenv()
 st.set_page_config(
     page_title="Cognify | AI Lecture Assistant",
     page_icon="🧠",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="collapsed"
 )
 
 st.markdown(
@@ -29,43 +30,74 @@ st.markdown(
     html, body, [class*="css"] {
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         font-weight: 500;
+        color: #F5F4F8;
+    }
+    .stApp {
+        background:
+            radial-gradient(circle at 82% 24%, rgba(214, 148, 92, 0.14), transparent 36%),
+            radial-gradient(circle at 18% 12%, rgba(109, 74, 255, 0.18), transparent 42%),
+            #0B0A10;
+        color: #F5F4F8;
+    }
+    [data-testid="stSidebar"],
+    [data-testid="collapsedControl"] {
+        display: none !important;
     }
     .main-header {
-        font-size: 2.6rem;
-        color: #6366F1;
+        font-size: 2.8rem;
+        color: #FFFFFF;
         font-weight: 800;
-        margin-bottom: 0px;
+        letter-spacing: -0.03em;
+        margin-bottom: 4px;
     }
     .sub-text {
         font-size: 1.05rem;
         font-weight: 500;
-        margin-bottom: 20px;
+        color: rgba(245, 244, 248, 0.76);
+        margin-bottom: 22px;
     }
     .external-box {
-        background-color: #F8FAFC;
-        border: 1px solid #CBD5E1;
-        padding: 18px;
-        border-radius: 10px;
-        margin-bottom: 20px;
-        color: #0F172A !important;
+        background: linear-gradient(145deg, rgba(255, 255, 255, 0.04), rgba(109, 74, 255, 0.08));
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        padding: 20px;
+        border-radius: 14px;
+        margin-bottom: 16px;
+        color: #F5F4F8 !important;
     }
-    .external-box h3, .external-box p {
-        color: #0F172A !important;
+    .external-box h3, .external-box p, .external-box li {
+        color: #F5F4F8 !important;
     }
     .external-box a {
-        color: #4338CA !important;
+        color: #A78BFA !important;
     }
-    .stButton>button {
-        background-color: #4F46E5;
-        color: white;
-        border-radius: 8px;
-        font-weight: 600;
-        padding: 0.5rem 1rem;
-        border: none;
+    .stTextArea textarea,
+    [data-testid="stFileUploaderDropzone"] {
+        background-color: #14121D !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        border-radius: 14px !important;
+        color: #F5F4F8 !important;
     }
-    .stButton>button:hover {
-        background-color: #4338CA;
-        color: white;
+    .stButton > button,
+    .stDownloadButton > button {
+        background: linear-gradient(135deg, #6D4AFF 0%, #5835F5 100%) !important;
+        color: #FFFFFF !important;
+        border-radius: 999px !important;
+        font-weight: 600 !important;
+        padding: 0.58rem 1.35rem !important;
+        border: none !important;
+        box-shadow: 0 10px 28px rgba(109, 74, 255, 0.32) !important;
+    }
+    .stButton > button:hover,
+    .stDownloadButton > button:hover {
+        background: linear-gradient(135deg, #7B5CFF 0%, #6340FF 100%) !important;
+        color: #FFFFFF !important;
+    }
+    button[data-baseweb="tab"] {
+        color: rgba(245, 244, 248, 0.65) !important;
+        font-weight: 600 !important;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        color: #FFFFFF !important;
     }
     </style>
     """,
@@ -79,17 +111,11 @@ def clean_math_to_readable(text: str) -> str:
     Convert accidental LaTeX or garbled symbol expressions into clean, readable math
     and fix common unit, current-variable ('1' vs 'I'), and delimiter glitches.
     """
-    # Remove accidental prompt/section markers
     text = re.sub(r"={2,}\s*[A-Z_]+\s*={2,}", "", text)
-
-    # Strip $$ and $ delimiters
     text = re.sub(r"\$\$(.*?)\$\$", lambda m: m.group(1), text, flags=re.DOTALL)
     text = re.sub(r"\$([^$\n]+?)\$", lambda m: m.group(1), text)
-
-    # Remove duplicate "Formula: Formula:" labels
     text = re.sub(r"(?i)\bFormula:\s*Formula:\s*", "Formula: ", text)
 
-    # Replace \text{...}, \mathrm{...}, \mathbf{...}, \mathbb{...}, \mathcal{...}
     for _ in range(3):
         text = re.sub(
             r"\\(?:text|mathrm|mathbf|textbf|mathit|mathbb|mathcal)\{([^{}]*)\}",
@@ -97,11 +123,9 @@ def clean_math_to_readable(text: str) -> str:
             text
         )
 
-    # Replace \frac{a}{b} and bare frac{a}{b} -> (a / b)
     for _ in range(4):
         text = re.sub(r"\\?frac\{([^{}]*)\}\{([^{}]*)\}", r"(\1 / \2)", text)
 
-    # Replace \sqrt{x} -> √(x)
     text = re.sub(r"\\?sqrt\{([^{}]*)\}", r"√(\1)", text)
 
     replacements = {
@@ -164,16 +188,11 @@ def clean_math_to_readable(text: str) -> str:
     text = re.sub(r"\^\{([^{}]+)\}", r"^(\1)", text)
     text = re.sub(r"\\([a-zA-Z]+)", r"\1", text)
 
-    # Fix common current 'I' vs '1' glitches
     text = re.sub(r"\bElectric Current\s*\(\s*1\s*\)", "Electric Current (I)", text)
     text = re.sub(r"\bt\s*=\s*Q\s*[÷/]\s*1\b", "t = Q / I", text)
     text = re.sub(r"\b1_([1-9])\b", r"I_\1", text)
     text = re.sub(r"\bTH\s*=\s*([0-9.]+)\s*S\b", r"R_TH = \1 Ω", text)
-
-    # Clean broken trailing slashes like "= 4/" or "= 0.043/"
     text = re.sub(r"=\s*([0-9.]+)\s*/\s*([.;,)\n]|$)", r"= \1\2", text)
-
-    # Safe deterministic text-cleanup fixes
     text = re.sub(r"\bUser Input scanf\)", "User Input (scanf)", text)
     text = text.replace("■[IMPORTANT]:", "⭐ [IMPORTANT]:")
     text = re.sub(r"(?im)^\s*Unit:\s*N/A\s*$\n?", "", text)
@@ -348,7 +367,6 @@ def convert_markdown_to_html(text: str) -> str:
         if re.match(r"^([-•*])\s+", stripped):
             bullet_raw = re.sub(r"^([-•*])\s+", "", stripped)
             bullet_html = format_inline_styles(bullet_raw)
-
             depth = min(indent_spaces // 2, 2)
 
             if not list_stack or depth > list_stack[-1]:
@@ -612,9 +630,7 @@ def call_llm_infinite_loop(prompt_text: str, gemini_key: str, openai_key: str, s
                     return response.text.strip(), "Google Gemini 3.5 Flash-Lite"
             except Exception:
                 if status_placeholder:
-                    status_placeholder.info(
-                        f"🔄 Cycle {attempt}: Gemini busy/unavailable, rotating to OpenAI..."
-                    )
+                    status_placeholder.info("Processing...")
                 time.sleep(1)
 
         if openai_key:
@@ -628,9 +644,7 @@ def call_llm_infinite_loop(prompt_text: str, gemini_key: str, openai_key: str, s
                     return response.choices[0].message.content.strip(), "OpenAI GPT-4o-mini"
             except Exception:
                 if status_placeholder:
-                    status_placeholder.info(
-                        f"🔄 Cycle {attempt}: OpenAI busy/unavailable, rotating back to Gemini..."
-                    )
+                    status_placeholder.info("Processing...")
                 time.sleep(1)
 
 
@@ -685,20 +699,7 @@ def split_transcript_into_chunks(transcript: str, max_chars: int = 28000) -> lis
     return chunks
 
 
-# --- 6. SIDEBAR ---
-with st.sidebar:
-    st.markdown(
-        '<div style="font-size: 3.5rem; line-height: 1.1; margin-bottom: 8px;">🧠</div>',
-        unsafe_allow_html=True
-    )
-    st.title("Cognify Control")
-    st.write("Interface & Chatbot Language: **English**")
-    st.write("Primary Generator: **Gemini**")
-    st.write("Output Mode: **Direct PDF & Chatbot**")
-    st.success("🟢 **Continuous Rotation Active (Gemini ↔ OpenAI)**")
-
-
-# --- 7. MAIN INTERFACE (STRICTLY IN ENGLISH) ---
+# --- 6. MAIN INTERFACE ---
 st.markdown('<p class="main-header">🧠 Cognify</p>', unsafe_allow_html=True)
 st.markdown(
     '<p class="sub-text">Generate verified lecture note PDFs with symbolic circuit diagrams, clean formulas, aligned tables, solved problems, 20–50 questions, and a 5-minute cram sheet.</p>',
@@ -731,7 +732,7 @@ with mode_tab1:
                 <li><b>Upload your audio</b> on EarScribe and generate your lecture transcript.</li>
                 <li><b>Return here</b>, copy the finished transcript, and paste it into <b>Step 2</b> below.</li>
             </ol>
-            <p style="font-size: 0.85rem; color: #475569; margin-top: 10px; margin-bottom: 0;">
+            <p style="font-size: 0.85rem; opacity: 0.78; margin-top: 10px; margin-bottom: 0;">
                 *EarScribe is a free third-party transcription service provided for your convenience.
             </p>
         </div>
@@ -748,24 +749,21 @@ with mode_tab1:
     )
 
     if not gemini_key and not openai_key:
-        st.warning("⚠️ No API keys found in your `.env` file. Please configure `GEMINI_API_KEY` and/or `OPENAI_API_KEY`.")
+        st.warning("Configuration missing. Please check your app secrets.")
     else:
         if st.button("✨ Generate & Verify Lecture Notes PDF"):
             if not transcript_input.strip():
-                st.warning("⚠️ Please paste a lecture transcript before generating the PDF.")
+                st.warning("Please paste a lecture transcript before generating the PDF.")
             else:
                 chunks = split_transcript_into_chunks(transcript_input, max_chars=28000)
                 total_parts = len(chunks)
                 compiled_notes_parts = []
-                last_active_model = "Google Gemini 3.5 Flash-Lite"
 
                 status_box = st.empty()
 
-                with st.spinner(f"Generating PDF across {total_parts} balanced section(s)..."):
+                with st.spinner("Processing..."):
                     for part_idx, chunk_text in enumerate(chunks, start=1):
-                        status_box.info(
-                            f"📖 Processing **Part {part_idx} of {total_parts}** in backend..."
-                        )
+                        status_box.info("Processing...")
 
                         chunk_prompt = f"""
 You are a concise, high-precision academic note-maker. You are processing **Part {part_idx} of {total_parts}** of a lecture transcript.
@@ -803,20 +801,18 @@ Output ONLY the structured notes for Part {part_idx} of {total_parts}:
 LECTURE TRANSCRIPT SEGMENT ({part_idx}/{total_parts}):
 {chunk_text}
 """
-                        part_notes, last_active_model = call_llm_infinite_loop(
+                        part_notes, _ = call_llm_infinite_loop(
                             chunk_prompt, gemini_key, openai_key, status_box
                         )
                         compiled_notes_parts.append(part_notes.strip())
 
-                    status_box.info("🔍 Verifying accuracy, units, and diagram symbols before building PDF...")
+                    status_box.info("Processing...")
                     raw_merged_notes = "\n\n---\n\n".join(compiled_notes_parts)
                     verified_notes = verify_and_clean_notes_pass(
                         raw_merged_notes, gemini_key, openai_key, status_box
                     )
 
-                    status_box.info(
-                        "❓ Generating 20–50 unique practice questions and a compact 5-Minute Exam Cram Sheet..."
-                    )
+                    status_box.info("Processing...")
 
                     notes_for_qa = verified_notes[:36000]
                     qa_cram_prompt = f"""
@@ -861,7 +857,6 @@ LECTURE NOTES:
 
                 status_box.empty()
 
-                # Store backend knowledge for chatbot without rendering notes on screen
                 st.session_state["generated_pdf_bytes"] = pdf_bytes
                 st.session_state["transcript_knowledge_bundle"] = (
                     f"LECTURE NOTES:\n{clean_notes[:35000]}\n\n"
@@ -871,9 +866,7 @@ LECTURE NOTES:
                 st.session_state["has_transcript_notes"] = True
                 st.session_state["chat_history"] = []
 
-                st.success(
-                    f"✅ Verified PDF generated in backend via **{last_active_model}**! Download below and use the chatbot anytime."
-                )
+                st.success("Your lecture notes PDF is ready.")
 
         if st.session_state.get("generated_pdf_bytes"):
             st.markdown("---")
@@ -885,20 +878,17 @@ LECTURE NOTES:
                 mime="application/pdf"
             )
 
-        # --- CHATBOT SECTION (USES TRANSCRIPT NOTES WHEN GENERATED, OR DIRECT PDF UPLOAD BUTTON WHEN NOT) ---
+        # --- CHATBOT SECTION ---
         st.markdown("---")
-        st.subheader("💬 Lecture Tutor Chatbot (English Only)")
+        st.subheader("💬 Lecture Tutor Chatbot")
 
         active_knowledge_text = ""
         source_label = ""
 
         if st.session_state.get("has_transcript_notes") and st.session_state.get("transcript_knowledge_bundle"):
             active_knowledge_text = st.session_state["transcript_knowledge_bundle"]
-            source_label = "Generated Lecture Notes (from your transcript)"
+            source_label = "Generated Lecture Notes"
         else:
-            st.info(
-                "No transcript notes generated in this session yet. Upload a notes PDF below to ask questions directly from it."
-            )
             uploaded_chat_pdf = st.file_uploader(
                 "📎 Upload Notes PDF to Chat Directly",
                 type=["pdf"],
@@ -911,16 +901,16 @@ LECTURE NOTES:
                         st.session_state["uploaded_pdf_knowledge"] = extracted_pdf_text[:45000]
                         st.session_state["uploaded_pdf_name"] = uploaded_chat_pdf.name
                     else:
-                        st.warning("⚠️ Could not extract readable text from this PDF.")
-                except Exception as exc:
-                    st.error(f"⚠️ Error reading uploaded PDF: {exc}")
+                        st.warning("Could not extract readable text from this PDF.")
+                except Exception:
+                    st.warning("Unable to read the uploaded PDF.")
 
             if st.session_state.get("uploaded_pdf_knowledge"):
                 active_knowledge_text = st.session_state["uploaded_pdf_knowledge"]
-                source_label = f"Uploaded PDF: {st.session_state.get('uploaded_pdf_name', 'Notes PDF')}"
+                source_label = st.session_state.get("uploaded_pdf_name", "Notes PDF")
 
         if source_label:
-            st.caption(f"Active Chatbot Knowledge Source: **{source_label}**")
+            st.caption(f"Source: {source_label}")
 
         for msg in st.session_state.get("chat_history", []):
             with st.chat_message(msg["role"]):
@@ -940,7 +930,7 @@ LECTURE NOTES:
                 else:
                     chat_status = st.empty()
                     try:
-                        with st.spinner("Generating answer in English..."):
+                        with st.spinner("Processing..."):
                             tutor_prompt = f"""
 You are a helpful academic tutor. Answer the student's question strictly using the study material below.
 Always reply strictly in clear, natural English. Never output raw LaTeX syntax—use clean readable math symbols.
@@ -955,8 +945,8 @@ STUDENT QUESTION:
                                 tutor_prompt, gemini_key, openai_key, chat_status
                             )
                             reply_text = clean_math_to_readable(reply_text)
-                    except Exception as exc:
-                        reply_text = f"Sorry, I could not generate an answer right now due to a service error: {exc}"
+                    except Exception:
+                        reply_text = "Sorry, I could not generate an answer right now."
                     finally:
                         chat_status.empty()
 
@@ -983,11 +973,11 @@ with mode_tab2:
 
     if uploaded_files:
         if len(uploaded_files) > 10:
-            st.error("⚠️ Please upload at most 10 PDF files at a time.")
+            st.warning("Please upload at most 10 PDF files at a time.")
         elif not gemini_key and not openai_key:
-            st.warning("⚠️ No API keys found in your `.env` file.")
+            st.warning("Configuration missing. Please check your app secrets.")
         else:
-            st.info(f"📄 {len(uploaded_files)} PDF files selected.")
+            st.caption(f"{len(uploaded_files)} files selected.")
             if st.button("🔗 Order Lectures & Merge PDF"):
                 summaries = []
                 pdf_store = {}
@@ -1025,8 +1015,8 @@ Respond ONLY with valid JSON in this exact format:
 LECTURE SUMMARIES:
 {''.join(summaries)}
 """
-                    with st.spinner("Determining systematic lecture order..."):
-                        order_raw, model_used = call_llm_infinite_loop(
+                    with st.spinner("Processing..."):
+                        order_raw, _ = call_llm_infinite_loop(
                             order_prompt, gemini_key, openai_key, merge_status
                         )
                     merge_status.empty()
@@ -1064,7 +1054,7 @@ LECTURE SUMMARIES:
                     writer.write(out_buf)
                     merged_bytes = out_buf.getvalue()
 
-                    st.success(f"✅ Merged {len(final_indices)} lectures in order using **{model_used}**.")
+                    st.success("Your merged chapter PDF is ready.")
                     for pos, file_idx in enumerate(final_indices, start=1):
                         r_text = reasons[pos - 1] if pos - 1 < len(reasons) else ""
                         st.write(f"**{pos}.** `{pdf_store[file_idx]['name']}` — {r_text}")
@@ -1075,6 +1065,6 @@ LECTURE SUMMARIES:
                         file_name="Cognify_Merged_Chapter_Notes.pdf",
                         mime="application/pdf"
                     )
-                except Exception as exc:
+                except Exception:
                     merge_status.empty()
-                    st.error(f"⚠️ Merge failed due to an error: {exc}")
+                    st.warning("Unable to merge the files right now.")
